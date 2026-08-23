@@ -174,7 +174,10 @@
     </div>
   </div>
   <input type="file" id="importFile" accept=".json,.md,.txt" style="display:none" onchange="importList(event)">
-  <select id="groupFilter" class="search" onchange="render()" style="display:none;"></select>
+  <div id="groupFilterRow" style="display:none;gap:8px;margin-bottom:6px;">
+    <select id="groupFilter" class="search" onchange="onGroupFilterChange()" style="margin-bottom:0;flex:1;"></select>
+    <button id="groupDeleteBtn" class="iconbtn" title="Remove this group from all its words" onclick="deleteGroup()" style="display:none;">🗑</button>
+  </div>
   <input id="searchInput" class="search" placeholder="Search this list…" oninput="render()" style="display:none;">
   <div id="list"></div>
 </div>
@@ -525,12 +528,14 @@ async function findRelationships(){
   showRelOverlay({loading:true});
   try{
     const wordList=entries.map(e=>e.word).join(", ");
+    const existing=existingGroups();
+    const reuseNote=existing.length?`These group labels already exist in this list: ${existing.join(", ")}. If a word's relationship genuinely fits one of these, reuse that EXACT label (same spelling, same case) instead of inventing a new one. Only create a new label when nothing existing fits.\n\n`:"";
     const res=await fetch("https://api.anthropic.com/v1/messages",{
       method:"POST",
       headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
       body:JSON.stringify({
         model:"claude-haiku-4-5-20251001",max_tokens:1200,
-        messages:[{role:"user",content:`Here is a list of English vocabulary words: ${wordList}.\n\nFind meaningful relationships among ONLY these words — shared etymology/root, same word family, near-synonyms, or commonly-confused look-alikes. Respond with ONLY a JSON array (no markdown, no backticks, no preamble) of objects with keys: "group" (short lowercase label), "note" (one short phrase explaining the connection), "words" (array of 2 or more words FROM THE LIST ABOVE, spelled exactly as given). Only include groups with a real, specific connection. Omit words with no clear relationship to any other word in the list. If no groups are found, respond with an empty array [].`}]
+        messages:[{role:"user",content:`Here is a list of English vocabulary words: ${wordList}.\n\n${reuseNote}Find meaningful relationships among ONLY these words — shared etymology/root, same word family, near-synonyms, or commonly-confused look-alikes. Respond with ONLY a JSON array (no markdown, no backticks, no preamble) of objects with keys: "group" (short lowercase label), "note" (one short phrase explaining the connection), "words" (array of 2 or more words FROM THE LIST ABOVE, spelled exactly as given). Only include groups with a real, specific connection. Omit words with no clear relationship to any other word in the list. If no groups are found, respond with an empty array [].`}]
       })
     });
     if(!res.ok){
@@ -546,7 +551,10 @@ async function findRelationships(){
     try{proposals=JSON.parse(text);}catch(e){}
     if(!Array.isArray(proposals))proposals=[];
     const valid=new Set(entries.map(e=>e.word.toLowerCase()));
-    proposals=proposals.map(p=>({group:(p.group||"").trim(),note:(p.note||"").trim(),
+    // Normalize casing against existing labels so near-identical AI phrasing (e.g. different
+    // capitalization) collapses onto the same group instead of creating a lookalike duplicate.
+    const canonical=name=>existing.find(g=>g.toLowerCase()===name.toLowerCase())||name;
+    proposals=proposals.map(p=>({group:canonical((p.group||"").trim()),note:(p.note||"").trim(),
         words:(Array.isArray(p.words)?p.words:[]).filter(w=>valid.has(String(w).toLowerCase()))}))
       .filter(p=>p.group&&p.words.length>=2);
     showRelOverlay({proposals});
@@ -648,7 +656,20 @@ function refreshGroupFilter(){
   const sel=document.getElementById('groupFilter'),cur=sel.value,groups=existingGroups();
   sel.innerHTML=`<option value="">All groups</option>`+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
   sel.value=groups.includes(cur)?cur:"";
-  sel.style.display=groups.length?'block':'none';
+  document.getElementById('groupFilterRow').style.display=groups.length?'flex':'none';
+  document.getElementById('groupDeleteBtn').style.display=sel.value?'flex':'none';
+}
+function onGroupFilterChange(){render();}
+function deleteGroup(){
+  const g=document.getElementById('groupFilter').value;
+  if(!g)return;
+  const count=entries.filter(e=>(e.groups||[]).includes(g)).length;
+  if(!confirm(`Remove the group "${g}" from ${count} word(s)?\n\nThe words themselves won't be deleted, and any other groups they belong to are kept.`))return;
+  entries.forEach(e=>{if(e.groups)e.groups=e.groups.filter(x=>x!==g);});
+  persist();
+  document.getElementById('groupFilter').value="";
+  render();
+  showSafe(`Removed group "${g}" from ${count} word(s).`);
 }
 function render(){
   refreshListSel();
