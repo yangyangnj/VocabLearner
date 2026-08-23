@@ -79,6 +79,28 @@
   .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--paper);border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;}
   @keyframes sp{to{transform:rotate(360deg);}}
 
+  .ety{font-size:13.5px;color:var(--green);margin-top:2px;}
+  .tags{font-size:12px;color:var(--faded);font-style:italic;margin-top:4px;}
+
+  .overlay{position:fixed;inset:0;background:rgba(31,27,22,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:60;}
+  .ocard{background:var(--card);border-radius:16px;padding:26px 22px;max-width:440px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.35);position:relative;max-height:86vh;overflow-y:auto;}
+  .oclose{position:absolute;top:14px;right:14px;border:none;background:transparent;font-size:20px;color:var(--faded);cursor:pointer;line-height:1;}
+  .quizProg{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faded);text-align:center;margin-bottom:6px;}
+  .quizFace{text-align:center;padding:20px 4px;}
+  .quizWord{font-size:30px;font-weight:700;color:var(--amber);}
+  .quizHint{font-size:12px;color:var(--faded);margin-top:8px;font-style:italic;}
+  .quizBack{margin-top:18px;border-top:1px solid var(--rule);padding-top:16px;text-align:left;}
+  .quizBtns{display:flex;gap:10px;margin-top:22px;}
+  .btn-miss{background:var(--danger);color:#fff;flex:1;padding:13px;border-radius:9px;border:none;font-family:Georgia,serif;font-size:15px;font-weight:600;cursor:pointer;}
+  .quizDone{text-align:center;padding:20px 0;}
+  .quizDone .big{font-size:40px;font-weight:700;color:var(--amber);margin:10px 0;}
+
+  .relgroup{border:1px solid var(--groupline);background:var(--groupbg);border-radius:12px;padding:12px 14px;margin-bottom:10px;}
+  .relgroup label{display:flex;gap:8px;align-items:flex-start;margin:0;cursor:pointer;}
+  .relgroup .rname{font-weight:700;color:var(--amber);}
+  .relgroup .rnote{font-size:12.5px;color:var(--faded);font-style:italic;margin:3px 0 6px;}
+  .relgroup .rwords{font-size:13.5px;}
+
   #printArea{display:none;}
   @media print{
     html,body{background:#F7F3EC !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -101,6 +123,7 @@
     #printArea .pzh{font-size:13.5px;margin-bottom:3px;}
     #printArea .pdef{font-size:12.5px;margin-bottom:2px;line-height:1.4;}
     #printArea .pex{font-size:12.5px;font-style:italic;color:#6B6355;line-height:1.4;}
+    #printArea .pety{font-size:12.5px;color:#5B7A3A;line-height:1.4;margin-top:2px;}
   }
 </style>
 </head>
@@ -143,11 +166,15 @@
     <h2>Words <span class="count" id="count"></span></h2>
     <div class="tools">
       <button class="btn-mini" onclick="makePDF()">🖨 PDF</button>
+      <button class="btn-mini" onclick="startQuiz()">🎓 Quiz</button>
+      <button class="btn-mini" onclick="findRelationships()">🔗 Relate</button>
+      <button class="btn-mini" onclick="bulkFillEtymology()">✨ Etymology</button>
       <button class="btn-mini" onclick="exportList()">⭳ Backup</button>
       <button class="btn-mini" onclick="document.getElementById('importFile').click()">⭱ Restore</button>
     </div>
   </div>
   <input type="file" id="importFile" accept=".json,.md,.txt" style="display:none" onchange="importList(event)">
+  <select id="groupFilter" class="search" onchange="render()" style="display:none;"></select>
   <input id="searchInput" class="search" placeholder="Search this list…" oninput="render()" style="display:none;">
   <div id="list"></div>
 </div>
@@ -169,8 +196,18 @@ function loadLists(){
 }
 function saveLists(a){localStorage.setItem(K_LISTS,JSON.stringify(a));}
 function listKey(name){return K_PREFIX+name;}
+// A word can belong to several groups at once (e.g. a page-range group AND a word-root group).
+// normalizeEntry upgrades older entries that had a single "group" string into a "groups" array.
+function normalizeEntry(e){
+  let groups;
+  if(Array.isArray(e.groups))groups=e.groups.map(g=>String(g).trim()).filter(Boolean);
+  else if(e.group)groups=[String(e.group).trim()].filter(Boolean);
+  else groups=[];
+  return {id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",
+    example:e.example||"",etymology:e.etymology||"",groups};
+}
 function loadEntries(name){
-  try{const a=JSON.parse(localStorage.getItem(listKey(name)));return Array.isArray(a)?a:[];}catch(e){return [];}
+  try{const a=JSON.parse(localStorage.getItem(listKey(name)));return Array.isArray(a)?a.map(normalizeEntry):[];}catch(e){return [];}
 }
 function saveEntries(name,arr){localStorage.setItem(listKey(name),JSON.stringify(arr));}
 
@@ -261,7 +298,7 @@ async function lookup(){
       headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
       body:JSON.stringify({
         model:"claude-haiku-4-5-20251001",max_tokens:1000,
-        messages:[{role:"user",content:`For the English word "${w}", respond with ONLY a JSON object (no markdown, no backticks, no preamble) with keys: "word" (spelling corrected if needed), "chinese" (concise Simplified Chinese translation), "definition" (clear short English definition), "example" (one natural example sentence), "group" (a short lowercase label grouping this word with commonly-confused look-alikes, e.g. "palate family" for palate/palette/pallet; empty string if none).`}]
+        messages:[{role:"user",content:`For the English word "${w}", respond with ONLY a JSON object (no markdown, no backticks, no preamble) with keys: "word" (spelling corrected if needed), "chinese" (concise Simplified Chinese translation), "definition" (clear short English definition), "example" (one natural example sentence), "etymology" (very brief origin/root, e.g. "Latin plicare, to fold"; max ~12 words; empty string if unknown), "group" (a short lowercase label grouping this word with commonly-confused look-alikes, e.g. "palate family" for palate/palette/pallet; empty string if none).`}]
       })
     });
     if(!res.ok){
@@ -273,12 +310,12 @@ async function lookup(){
     const data=await res.json();
     const text=(data.content||[]).filter(i=>i.type==="text").map(i=>i.text).join("").replace(/```json|```/g,"").trim();
     const p=JSON.parse(text);
-    showDraft({word:p.word||w,chinese:p.chinese||"",definition:p.definition||"",example:p.example||"",group:p.group||""});
+    showDraft({word:p.word||w,chinese:p.chinese||"",definition:p.definition||"",example:p.example||"",etymology:p.etymology||"",group:p.group||""});
   }catch(e){showErr("Request failed: "+(e&&e.message?e.message:String(e)));}
   finally{btn.disabled=false;btn.innerHTML='＋ Look up';}
 }
 
-function existingGroups(){return [...new Set(entries.map(e=>e.group).filter(Boolean))].sort();}
+function existingGroups(){return [...new Set(entries.flatMap(e=>e.groups||[]))].sort();}
 function groupOptions(sel){
   let o='<option value="">— no group —</option>';
   existingGroups().forEach(g=>{o+=`<option value="${esc(g)}"${g===sel?' selected':''}>${esc(g)}</option>`;});
@@ -294,6 +331,7 @@ function showDraft(d){
       <label><span class="lbl">Chinese</span><input id="d_chinese" value="${esc(d.chinese)}"></label>
       <label><span class="lbl">Definition</span><textarea id="d_definition" rows="2">${esc(d.definition)}</textarea></label>
       <label><span class="lbl">Example</span><textarea id="d_example" rows="2">${esc(d.example)}</textarea></label>
+      <label><span class="lbl">Etymology</span><input id="d_etymology" value="${esc(d.etymology)}" placeholder="e.g. Latin plicare, to fold"></label>
       <label><span class="lbl">Group (cluster similar words)</span>
         <select id="d_group_sel" onchange="onGroupSel()">${groupOptions(d.group)}</select></label>
       <input id="d_group_new" placeholder="name this group, e.g. palate family" value="${esc(d.group)}" style="${isNew?'':'display:none;'}margin-top:-8px;">
@@ -316,12 +354,14 @@ function resolveGroup(){
   return sel.value;
 }
 function keepDraft(){
+  const g=resolveGroup();
   const e={id:Date.now(),
     word:document.getElementById('d_word').value.trim(),
     chinese:document.getElementById('d_chinese').value.trim(),
     definition:document.getElementById('d_definition').value.trim(),
     example:document.getElementById('d_example').value.trim(),
-    group:resolveGroup()};
+    etymology:document.getElementById('d_etymology').value.trim(),
+    groups:g?[g]:[]};
   if(!e.word)return;
   entries.unshift(e);persist();
   document.getElementById('draft').innerHTML="";
@@ -330,6 +370,250 @@ function keepDraft(){
 }
 function del(id){entries=entries.filter(x=>x.id!==id);persist();render();}
 function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-US";speechSynthesis.speak(u);}
+
+/* ---------- Edit an existing entry (e.g. backfill etymology) ---------- */
+function editEntry(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;
+  let el=document.getElementById('editOverlay');
+  if(!el){el=document.createElement('div');el.id='editOverlay';el.className='overlay';document.body.appendChild(el);}
+  el.innerHTML=`<div class="ocard">
+    <button class="oclose" onclick="closeEdit()">✕</button>
+    <span class="tag">Edit word</span>
+    <label><span class="lbl">Word</span><input id="e_word" value="${esc(e.word)}"></label>
+    <label><span class="lbl">Chinese</span><input id="e_chinese" value="${esc(e.chinese||'')}"></label>
+    <label><span class="lbl">Definition</span><textarea id="e_definition" rows="2">${esc(e.definition||'')}</textarea></label>
+    <label><span class="lbl">Example</span><textarea id="e_example" rows="2">${esc(e.example||'')}</textarea></label>
+    <label><span class="lbl">Etymology</span><input id="e_etymology" value="${esc(e.etymology||'')}" placeholder="e.g. Latin plicare, to fold"></label>
+    <label><span class="lbl">Groups (comma-separated — a word can be in more than one)</span><input id="e_groups" value="${esc((e.groups||[]).join(', '))}" placeholder="e.g. page:59-78, latin velle root"></label>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-green" onclick="saveEdit(${id})">✓ Save</button>
+      <button class="btn-ghost" onclick="closeEdit()">Cancel</button>
+    </div>
+  </div>`;
+}
+function closeEdit(){const el=document.getElementById('editOverlay');if(el)el.remove();}
+function saveEdit(id){
+  const e=entries.find(x=>x.id===id);if(!e)return;
+  e.word=document.getElementById('e_word').value.trim()||e.word;
+  e.chinese=document.getElementById('e_chinese').value.trim();
+  e.definition=document.getElementById('e_definition').value.trim();
+  e.example=document.getElementById('e_example').value.trim();
+  e.etymology=document.getElementById('e_etymology').value.trim();
+  e.groups=document.getElementById('e_groups').value.split(',').map(s=>s.trim()).filter(Boolean);
+  persist();render();closeEdit();
+}
+
+/* ---------- Quiz / flashcard mode ---------- */
+let quizState=null;
+function startQuiz(){
+  if(entries.length<2){alert("Add at least two words to this list before starting a quiz.");return;}
+  const pool=entries.slice();
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  quizState={pool,idx:0,correct:0,revealed:false};
+  renderQuiz();
+}
+function quizCurrent(){return quizState.pool[quizState.idx];}
+function revealQuiz(){quizState.revealed=true;renderQuiz();}
+function answerQuiz(correct){
+  if(correct)quizState.correct++;
+  quizState.idx++;
+  quizState.revealed=false;
+  renderQuiz();
+}
+function closeQuiz(){quizState=null;const el=document.getElementById('quizOverlay');if(el)el.remove();}
+function renderQuiz(){
+  let el=document.getElementById('quizOverlay');
+  if(!el){el=document.createElement('div');el.id='quizOverlay';el.className='overlay';document.body.appendChild(el);}
+  if(quizState.idx>=quizState.pool.length){
+    const total=quizState.pool.length;
+    el.innerHTML=`<div class="ocard">
+      <button class="oclose" onclick="closeQuiz()">✕</button>
+      <div class="quizDone">
+        <div class="quizProg">Session complete</div>
+        <div class="big">${quizState.correct} / ${total}</div>
+        <p style="color:var(--faded);">words you knew this round</p>
+        <div class="quizBtns">
+          <button class="btn-green" onclick="startQuiz()">↻ Study again</button>
+          <button class="btn-ghost" onclick="closeQuiz()">Done</button>
+        </div>
+      </div></div>`;
+    return;
+  }
+  const e=quizCurrent(),spoken=esc(e.word).replace(/'/g,"\\'");
+  el.innerHTML=`<div class="ocard">
+    <button class="oclose" onclick="closeQuiz()">✕</button>
+    <div class="quizProg">Word ${quizState.idx+1} of ${quizState.pool.length}</div>
+    <div class="quizFace">
+      <div class="quizWord">${esc(e.word)}</div>
+      <button class="icon" onclick="speak('${spoken}')" title="Pronounce">🔊</button>
+      ${!quizState.revealed?`<p class="quizHint">Tap Reveal when you've recalled it</p>`:""}
+    </div>
+    ${quizState.revealed?`<div class="quizBack">
+      ${e.chinese?`<div class="zh">${esc(e.chinese)}</div>`:""}
+      ${e.definition?`<div class="def">${esc(e.definition)}</div>`:""}
+      ${e.example?`<div class="ex">${esc(e.example)}</div>`:""}
+      ${e.etymology?`<div class="ety">⟶ ${esc(e.etymology)}</div>`:""}
+    </div>`:""}
+    <div class="quizBtns">
+      ${!quizState.revealed?`<button class="btn-green" onclick="revealQuiz()">Reveal</button>`
+        :`<button class="btn-miss" onclick="answerQuiz(false)">✕ Missed it</button><button class="btn-green" onclick="answerQuiz(true)">✓ Knew it</button>`}
+    </div>
+  </div>`;
+}
+
+/* ---------- Bulk-fill etymology for words added before this field existed ---------- */
+let etyState=null;
+async function bulkFillEtymology(){
+  const missing=entries.filter(e=>!e.etymology);
+  if(!missing.length){alert("Every word in this list already has an etymology.");return;}
+  const key=getKey();
+  if(!key){ensureKeyBar();showErr("Add your API key first (box above).");return;}
+  if(!confirm(`Look up etymology for ${missing.length} word(s) missing it?\n\nThis makes ${missing.length} separate request(s) to Claude using your saved API key.`))return;
+  showErr("");
+  etyState={total:missing.length,done:0,filled:0,cancelled:false};
+  showEtyOverlay();
+  for(const e of missing){
+    if(etyState.cancelled)break;
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({
+          model:"claude-haiku-4-5-20251001",max_tokens:200,
+          messages:[{role:"user",content:`For the English word "${e.word}", respond with ONLY a JSON object (no markdown, no backticks, no preamble) with one key: "etymology" (very brief origin/root, e.g. "Latin plicare, to fold"; max ~12 words; empty string if genuinely unknown).`}]
+        })
+      });
+      if(res.ok){
+        const data=await res.json();
+        const text=(data.content||[]).filter(i=>i.type==="text").map(i=>i.text).join("").replace(/```json|```/g,"").trim();
+        try{const p=JSON.parse(text);if(p.etymology){e.etymology=String(p.etymology).trim();etyState.filled++;}}catch(err){}
+      }else if(res.status===401){
+        localStorage.removeItem(K_KEY);ensureKeyBar();
+        etyState.cancelled=true;
+        showErr("Key rejected mid-run. Check it in the console and re-enter.");
+      }
+    }catch(err){/* skip this word on network error, keep going */}
+    etyState.done++;
+    persist();
+    showEtyOverlay();
+  }
+  render();
+  const {filled,total}=etyState;
+  closeEty();
+  showSafe(`Filled etymology for ${filled} of ${total} word(s).`);
+}
+function cancelEtyFill(){if(etyState)etyState.cancelled=true;}
+function closeEty(){etyState=null;const el=document.getElementById('etyOverlay');if(el)el.remove();}
+function showEtyOverlay(){
+  let el=document.getElementById('etyOverlay');
+  if(!el){el=document.createElement('div');el.id='etyOverlay';el.className='overlay';document.body.appendChild(el);}
+  if(!etyState){el.remove();return;}
+  el.innerHTML=`<div class="ocard">
+    <span class="tag">Filling etymology</span>
+    <p style="color:var(--faded);"><span class="spin" style="border-top-color:var(--amber);border-color:var(--rule);"></span> ${etyState.done} of ${etyState.total} checked (${etyState.filled} found)…</p>
+    <button class="btn-ghost" onclick="cancelEtyFill()">Stop</button>
+  </div>`;
+}
+
+/* ---------- AI-assisted relationship grouping ---------- */
+let relProposals=[];
+async function findRelationships(){
+  if(entries.length<2){alert("Add at least two words to this list before looking for relationships.");return;}
+  const key=getKey();
+  if(!key){ensureKeyBar();showErr("Add your API key first (box above).");return;}
+  showErr("");
+  showRelOverlay({loading:true});
+  try{
+    const wordList=entries.map(e=>e.word).join(", ");
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({
+        model:"claude-haiku-4-5-20251001",max_tokens:1200,
+        messages:[{role:"user",content:`Here is a list of English vocabulary words: ${wordList}.\n\nFind meaningful relationships among ONLY these words — shared etymology/root, same word family, near-synonyms, or commonly-confused look-alikes. Respond with ONLY a JSON array (no markdown, no backticks, no preamble) of objects with keys: "group" (short lowercase label), "note" (one short phrase explaining the connection), "words" (array of 2 or more words FROM THE LIST ABOVE, spelled exactly as given). Only include groups with a real, specific connection. Omit words with no clear relationship to any other word in the list. If no groups are found, respond with an empty array [].`}]
+      })
+    });
+    if(!res.ok){
+      const t=await res.text();
+      if(res.status===401){showErr("Key rejected. Check it in the console and re-enter.");localStorage.removeItem(K_KEY);ensureKeyBar();}
+      else showErr("API error "+res.status+". "+t.slice(0,120));
+      closeRel();
+      return;
+    }
+    const data=await res.json();
+    const text=(data.content||[]).filter(i=>i.type==="text").map(i=>i.text).join("").replace(/```json|```/g,"").trim();
+    let proposals=[];
+    try{proposals=JSON.parse(text);}catch(e){}
+    if(!Array.isArray(proposals))proposals=[];
+    const valid=new Set(entries.map(e=>e.word.toLowerCase()));
+    proposals=proposals.map(p=>({group:(p.group||"").trim(),note:(p.note||"").trim(),
+        words:(Array.isArray(p.words)?p.words:[]).filter(w=>valid.has(String(w).toLowerCase()))}))
+      .filter(p=>p.group&&p.words.length>=2);
+    showRelOverlay({proposals});
+  }catch(e){showErr("Request failed: "+(e&&e.message?e.message:String(e)));closeRel();}
+}
+function closeRel(){const el=document.getElementById('relOverlay');if(el)el.remove();}
+function showRelOverlay(state){
+  let el=document.getElementById('relOverlay');
+  if(!el){el=document.createElement('div');el.id='relOverlay';el.className='overlay';document.body.appendChild(el);}
+  if(state.loading){
+    el.innerHTML=`<div class="ocard"><button class="oclose" onclick="closeRel()">✕</button>
+      <span class="tag">Finding relationships</span>
+      <p style="color:var(--faded);"><span class="spin" style="border-top-color:var(--amber);border-color:var(--rule);"></span> Studying your word list…</p></div>`;
+    return;
+  }
+  const proposals=state.proposals||[];
+  relProposals=proposals;
+  if(!proposals.length){
+    el.innerHTML=`<div class="ocard"><button class="oclose" onclick="closeRel()">✕</button>
+      <span class="tag">Relationships</span>
+      <p style="color:var(--faded);">No clear relationships found among your words right now.</p></div>`;
+    return;
+  }
+  const groupsOf={}; entries.forEach(e=>{groupsOf[e.word.toLowerCase()]=e.groups||[];});
+  el.innerHTML=`<div class="ocard"><button class="oclose" onclick="closeRel()">✕</button>
+    <span class="tag">Review &amp; apply</span>
+    <p class="hint" style="margin-top:-4px;">Check the groups you'd like to add. Words keep all their existing groups too — this adds a new one alongside them.</p>
+    ${proposals.map((p,i)=>{
+      const withExisting=p.words.filter(w=>(groupsOf[w.toLowerCase()]||[]).length);
+      return `
+      <div class="relgroup">
+        <label>
+          <input type="checkbox" id="rel_${i}" checked style="margin-top:3px;">
+          <span>
+            <div class="rname">${esc(p.group)}</div>
+            ${p.note?`<div class="rnote">${esc(p.note)}</div>`:""}
+            <div class="rwords">${p.words.map(esc).join(", ")}</div>
+            ${withExisting.length?`<div class="rnote">${withExisting.length} word(s) already belong to other group(s) — this adds one more, it won't replace those.</div>`:""}
+          </span>
+        </label>
+      </div>`;}).join("")}
+    <div style="display:flex;gap:8px;margin-top:6px;">
+      <button class="btn-green" onclick="applyRelationships()">✓ Apply selected</button>
+      <button class="btn-ghost" onclick="closeRel()">Discard</button>
+    </div>
+  </div>`;
+}
+function applyRelationships(){
+  let applied=0,anyChecked=false;
+  relProposals.forEach((p,i)=>{
+    const cb=document.getElementById('rel_'+i);
+    if(!cb||!cb.checked)return;
+    anyChecked=true;
+    const wordsLower=p.words.map(w=>w.toLowerCase());
+    entries.forEach(e=>{
+      if(!wordsLower.includes(e.word.toLowerCase()))return;
+      e.groups=e.groups||[];
+      if(!e.groups.includes(p.group)){e.groups.push(p.group);applied++;}
+    });
+  });
+  persist();render();closeRel();
+  let msg;
+  if(!anyChecked)msg="No groups were selected.";
+  else if(applied)msg=`Added ${applied} word(s) to their new relationship group(s).`;
+  else msg="Those words already had this exact group — nothing changed.";
+  showSafe(msg);
+}
 
 function commonPrefix(words){
   if(words.length<2)return "";
@@ -349,25 +633,42 @@ function entryHTML(e,stem){
       <button class="icon" onclick="speak('${spoken}')" title="Pronounce">🔊</button></div>
       ${e.chinese?`<div class="zh">${esc(e.chinese)}</div>`:""}
       ${e.definition?`<div class="def">${esc(e.definition)}</div>`:""}
-      ${e.example?`<div class="ex">${esc(e.example)}</div>`:""}</div>
+      ${e.example?`<div class="ex">${esc(e.example)}</div>`:""}
+      ${e.etymology?`<div class="ety">⟶ ${esc(e.etymology)}</div>`:""}
+      ${(e.groups&&e.groups.length>1)?`<div class="tags">also in: ${e.groups.map(esc).join(', ')}</div>`:""}</div>
+    <button class="icon" onclick="editEntry(${e.id})" title="Edit">✎</button>
     <button class="icon del" onclick="del(${e.id})" title="Delete">🗑</button></div>`;
 }
 function buildStructure(items){
   const order=[],map={};
-  items.forEach(e=>{const g=e.group||"";if(g){if(!map[g]){map[g]=[];order.push(g);}map[g].push(e);}});
-  return {order,map,ungrouped:items.filter(e=>!e.group)};
+  items.forEach(e=>{(e.groups||[]).forEach(g=>{if(!map[g]){map[g]=[];order.push(g);}map[g].push(e);});});
+  return {order,map,ungrouped:items.filter(e=>!(e.groups&&e.groups.length))};
+}
+function refreshGroupFilter(){
+  const sel=document.getElementById('groupFilter'),cur=sel.value,groups=existingGroups();
+  sel.innerHTML=`<option value="">All groups</option>`+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
+  sel.value=groups.includes(cur)?cur:"";
+  sel.style.display=groups.length?'block':'none';
 }
 function render(){
   refreshListSel();
+  refreshGroupFilter();
   const q=(document.getElementById('searchInput').value||"").toLowerCase();
+  const gsel=document.getElementById('groupFilter').value;
   const has=entries.length>0;
   document.getElementById('listhead').style.display=has?'flex':'none';
   document.getElementById('searchInput').style.display=has?'block':'none';
-  document.getElementById('count').textContent="("+entries.length+")";
   const list=document.getElementById('list');
-  if(!has){list.innerHTML=`<div class="empty">“${esc(current)}” is empty. Add your first word above.</div>`;return;}
-  const filtered=entries.filter(e=>!q||e.word.toLowerCase().includes(q)||(e.chinese||"").includes(q)||(e.definition||"").toLowerCase().includes(q)||(e.group||"").toLowerCase().includes(q));
-  const {order,map,ungrouped}=buildStructure(filtered);
+  if(!has){document.getElementById('count').textContent="(0)";list.innerHTML=`<div class="empty">“${esc(current)}” is empty. Add your first word above.</div>`;return;}
+  const filtered=entries.filter(e=>{
+    const matchesQ=!q||e.word.toLowerCase().includes(q)||(e.chinese||"").includes(q)||(e.definition||"").toLowerCase().includes(q)||(e.groups||[]).some(g=>g.toLowerCase().includes(q));
+    const matchesG=!gsel||(e.groups||[]).includes(gsel);
+    return matchesQ&&matchesG;
+  });
+  document.getElementById('count').textContent=filtered.length===entries.length?"("+entries.length+")":"("+filtered.length+" of "+entries.length+")";
+  // When a single group is selected, show only that group's card — don't fan out into the other
+  // groups its words also belong to (that's what "All groups" mode is for).
+  const {order,map,ungrouped}=gsel?{order:[gsel],map:{[gsel]:filtered},ungrouped:[]}:buildStructure(filtered);
   let html="";
   order.forEach(g=>{
     const items=map[g],stem=commonPrefix(items.map(x=>x.word));
@@ -385,7 +686,8 @@ function pentry(e,n,stem){
     <div class="pword">${highlightStem(e.word,stem)}</div>
     ${e.chinese?`<div class="pzh">${esc(e.chinese)}</div>`:""}
     ${e.definition?`<div class="pdef">${esc(e.definition)}</div>`:""}
-    ${e.example?`<div class="pex">${esc(e.example)}</div>`:""}</div></div>`;
+    ${e.example?`<div class="pex">${esc(e.example)}</div>`:""}
+    ${e.etymology?`<div class="pety">⟶ ${esc(e.etymology)}</div>`:""}</div></div>`;
 }
 function makePDF(){
   if(!entries.length){alert("Add a word first.");return;}
@@ -439,12 +741,12 @@ function importList(ev){
     const choice=confirm(`Import ${imported.length} word(s) into "${current}".\n\nOK = merge with current list\nCancel = replace current list entirely`);
     if(choice){
       const seen=new Set(entries.map(e=>e.word.toLowerCase()));
-      const fresh=imported.filter(e=>e.word&&!seen.has(e.word.toLowerCase())).map(e=>({id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",example:e.example||"",group:e.group||""}));
+      const fresh=imported.filter(e=>e.word&&!seen.has(e.word.toLowerCase())).map(normalizeEntry);
       entries=fresh.concat(entries);
     }else{
       // snapshot before replace
       localStorage.setItem(K_SNAP,JSON.stringify({name:current,when:Date.now(),entries:entries}));
-      entries=imported.map(e=>({id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",example:e.example||"",group:e.group||""}));
+      entries=imported.map(normalizeEntry);
     }
     persist();render();
     showSafe("Import complete.");
