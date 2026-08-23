@@ -207,7 +207,8 @@ function normalizeEntry(e){
   else if(e.group)groups=[String(e.group).trim()].filter(Boolean);
   else groups=[];
   return {id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",
-    example:e.example||"",etymology:e.etymology||"",groups};
+    example:e.example||"",etymology:e.etymology||"",groups,
+    quizSeen:e.quizSeen||0,quizMissed:e.quizMissed||0};
 }
 function loadEntries(name){
   try{const a=JSON.parse(localStorage.getItem(listKey(name)));return Array.isArray(a)?a.map(normalizeEntry):[];}catch(e){return [];}
@@ -410,15 +411,33 @@ function saveEdit(id){
 let quizState=null;
 function startQuiz(){
   if(entries.length<2){alert("Add at least two words to this list before starting a quiz.");return;}
-  const pool=entries.slice();
-  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
-  quizState={pool,idx:0,correct:0,revealed:false};
+  // Weighted shuffle: words missed more often in past sessions get a higher weight, which
+  // biases them (statistically, not guaranteed) to land earlier in this session's order.
+  // See https://en.wikipedia.org/wiki/Reservoir_sampling#Weighted_random_sampling (Efraimidis–Spirakis).
+  const pool=entries.map(e=>({e,key:Math.random()**(1/(1+(e.quizMissed||0)*2))}))
+    .sort((a,b)=>b.key-a.key).map(x=>x.e);
+  quizState={pool,idx:0,correct:0,revealed:false,requeueCounts:{}};
   renderQuiz();
 }
 function quizCurrent(){return quizState.pool[quizState.idx];}
 function revealQuiz(){quizState.revealed=true;renderQuiz();}
 function answerQuiz(correct){
-  if(correct)quizState.correct++;
+  const e=quizCurrent();
+  e.quizSeen=(e.quizSeen||0)+1;
+  if(correct){
+    quizState.correct++;
+  }else{
+    e.quizMissed=(e.quizMissed||0)+1;
+    // Retest a missed word later in THIS session too (up to twice), not just in future ones.
+    const timesRequeued=quizState.requeueCounts[e.id]||0;
+    if(timesRequeued<2){
+      quizState.requeueCounts[e.id]=timesRequeued+1;
+      const remaining=quizState.pool.length-quizState.idx-1;
+      const offset=Math.min(remaining,2+Math.floor(Math.random()*3));
+      quizState.pool.splice(quizState.idx+1+offset,0,e);
+    }
+  }
+  persist();
   quizState.idx++;
   quizState.revealed=false;
   renderQuiz();
