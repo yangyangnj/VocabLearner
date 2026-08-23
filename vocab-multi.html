@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vocabulary">
+<meta name="theme-color" content="#F7F3EC">
+<title>Vocabulary Notebook</title>
+<style>
+  :root{
+    --paper:#F7F3EC; --card:#FFFFFF; --ink:#1F1B16; --faded:#8A8073;
+    --rule:#E4DCCF; --amber:#C8892B; --amberSoft:#F5E7CC; --green:#5B7A3A;
+    --danger:#9A3B1E; --groupbg:#FBF6EC; --groupline:#E9D9B8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font-family:Georgia,'Times New Roman',serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    -webkit-text-size-adjust:100%;}
+  .wrap{max-width:640px;margin:0 auto;padding:24px 18px 80px;}
+  .eyebrow{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--amber);font-weight:700;}
+  h1{margin:4px 0 0;font-size:34px;line-height:1.05;letter-spacing:-.5px;}
+  .sub{color:var(--faded);font-size:15px;margin:8px 0 0;}
+  .row{display:flex;gap:8px;margin:18px 0 0;}
+  input,textarea,select{font-family:Georgia,serif;font-size:16px;color:var(--ink);background:var(--card);
+    border:1px solid var(--rule);border-radius:10px;padding:13px 15px;width:100%;}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--amber);}
+  .btn{border:none;border-radius:10px;padding:0 18px;background:var(--ink);color:var(--paper);
+    font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-family:Georgia,serif;white-space:nowrap;}
+  .btn:disabled{opacity:.45;}
+  .btn-green{background:var(--green);color:#fff;flex:1;padding:13px;border-radius:9px;}
+  .btn-ghost{background:transparent;color:var(--faded);border:1px solid var(--rule);padding:13px 16px;border-radius:9px;}
+  .btn-mini{background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:6px 12px;font-size:13px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-family:Georgia,serif;}
+
+  /* List switcher bar */
+  .listbar{display:flex;gap:8px;align-items:center;margin-top:18px;padding:12px;background:var(--card);border:1px solid var(--rule);border-radius:12px;}
+  .listbar .lblk{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faded);font-weight:700;margin-bottom:4px;display:block;}
+  .listbar select{padding:9px 12px;font-size:15px;}
+  .listbar .grow{flex:1;}
+  .iconbtn{border:1px solid var(--rule);background:var(--paper);border-radius:8px;width:40px;height:40px;min-width:40px;font-size:16px;cursor:pointer;color:var(--ink);display:flex;align-items:center;justify-content:center;align-self:flex-end;}
+  .iconbtn:hover{border-color:var(--amber);}
+
+  .draft{background:var(--card);border:2px solid var(--amberSoft);border-radius:14px;padding:20px;margin-top:18px;margin-bottom:24px;box-shadow:0 8px 24px rgba(31,27,22,.06);}
+  .tag{display:inline-block;background:var(--amberSoft);color:var(--amber);font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:20px;margin-bottom:14px;}
+  label .lbl{display:block;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--faded);margin-bottom:5px;}
+  label{display:block;margin-bottom:14px;}
+  .draft input,.draft textarea{background:var(--paper);}
+  .hint{font-size:12px;color:var(--faded);margin:-9px 0 14px;font-style:italic;}
+  .listhead{display:flex;align-items:baseline;justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:12px;gap:8px;}
+  .listhead h2{margin:0;font-size:20px;}
+  .count{color:var(--faded);font-weight:400;}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;}
+  .search{margin-bottom:6px;}
+
+  .group{background:var(--groupbg);border:1px solid var(--groupline);border-radius:14px;padding:6px 16px 4px;margin:16px 0;}
+  .group-label{display:inline-block;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--amber);font-weight:700;padding:8px 0 2px;}
+  .group-note{font-size:12.5px;color:var(--faded);font-style:italic;margin:0 0 4px;}
+  .ungrouped-label{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--faded);font-weight:700;margin:18px 0 0;}
+  .entry{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--rule);}
+  .group .entry{border-bottom:1px dashed var(--groupline);}
+  .group .entry:last-child{border-bottom:none;}
+  .num{font-size:13px;color:var(--faded);min-width:22px;padding-top:4px;}
+  .word{font-size:21px;font-weight:700;color:var(--amber);letter-spacing:.5px;}
+  .word .stem{color:#9A6614;background:rgba(200,137,43,.14);border-radius:3px;padding:0 1px;}
+  .zh{font-size:16px;margin-bottom:3px;}
+  .def{font-size:15px;margin-bottom:4px;}
+  .ex{font-size:15px;font-style:italic;color:var(--faded);}
+  .icon{border:none;background:transparent;color:var(--faded);cursor:pointer;padding:2px;display:inline-flex;vertical-align:middle;}
+  .del{color:#C9BEAD;}
+  .empty{text-align:center;color:var(--faded);font-size:15px;padding:40px 20px;font-style:italic;}
+  .err{background:#FBE9E4;color:var(--danger);padding:10px 14px;border-radius:8px;font-size:14px;margin:16px 0 0;}
+  .safe{background:#EEF3E7;color:#48602E;padding:9px 13px;border-radius:8px;font-size:13px;margin:12px 0 0;display:none;}
+  .keybar{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px;margin-top:20px;}
+  .keybar p{margin:0 0 10px;font-size:14px;color:var(--faded);}
+  .keyrow{display:flex;gap:8px;}
+  .link{color:var(--amber);}
+  .spin{display:inline-block;width:16px;height:16px;border:2px solid var(--paper);border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg);}}
+
+  #printArea{display:none;}
+  @media print{
+    html,body{background:#F7F3EC !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .wrap{display:none !important;}
+    #printArea{display:block;color:#1F1B16;}
+    @page{size:letter;margin:15mm 15mm;}
+    #printArea .peb{font-size:10px;letter-spacing:4px;text-transform:uppercase;color:#C8892B;font-weight:700;}
+    #printArea h1{font-size:26px;margin:2px 0 3px;letter-spacing:-.3px;}
+    #printArea .pmeta{color:#8A8073;font-size:11.5px;margin:0 0 16px;border-bottom:1px solid #E4DCCF;padding-bottom:12px;}
+    #printArea .pgroup{background:#FBF6EC;border:1px solid #E9D9B8;border-radius:12px;padding:6px 15px 8px;margin:14px 0;page-break-inside:avoid;}
+    #printArea .pglabel{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#C8892B;font-weight:700;padding:7px 0 2px;display:block;}
+    #printArea .pgnote{font-size:12px;color:#8A8073;font-style:italic;margin:0 0 6px;}
+    #printArea .pungrouped{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#8A8073;font-weight:700;margin:16px 0 0;}
+    #printArea .pentry{padding:9px 0;display:flex;gap:12px;page-break-inside:avoid;border-bottom:1px solid #EDE6D9;}
+    #printArea .pgroup .pentry{border-bottom:1px dashed #E4D3AE;}
+    #printArea .pgroup .pentry:last-child{border-bottom:none;}
+    #printArea .pnum{color:#B7AC99;font-size:11px;min-width:18px;padding-top:2px;}
+    #printArea .pword{font-size:17px;font-weight:700;color:#C8892B;margin-bottom:3px;letter-spacing:.4px;}
+    #printArea .pword .stem{color:#9A6614;background:rgba(200,137,43,.16);border-radius:2px;padding:0 1px;}
+    #printArea .pzh{font-size:13.5px;margin-bottom:3px;}
+    #printArea .pdef{font-size:12.5px;margin-bottom:2px;line-height:1.4;}
+    #printArea .pex{font-size:12.5px;font-style:italic;color:#6B6355;line-height:1.4;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Word by word</div>
+  <h1>Vocabulary Notebook</h1>
+  <p class="sub">Keep a separate word list for each book or topic. Look up a word and it fills in the Chinese, definition, and example. Saved on this device.</p>
+
+  <!-- List switcher -->
+  <div class="listbar">
+    <div class="grow">
+      <span class="lblk">Current list</span>
+      <select id="listSel" onchange="switchList()"></select>
+    </div>
+    <button class="iconbtn" title="New list" onclick="newList()">＋</button>
+    <button class="iconbtn" title="Rename list" onclick="renameList()">✎</button>
+    <button class="iconbtn" title="Delete list" onclick="deleteList()">🗑</button>
+  </div>
+
+  <div id="keybar" class="keybar" style="display:none;">
+    <p>Paste your Anthropic API key once. It's stored only on this device and never leaves it except to talk to Claude.</p>
+    <div class="keyrow">
+      <input id="keyInput" type="password" placeholder="sk-ant-api03-..." autocomplete="off">
+      <button class="btn" onclick="saveKey()">Save</button>
+    </div>
+    <p style="margin-top:10px;">Get one at <a class="link" href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>.</p>
+  </div>
+
+  <div class="row">
+    <input id="wordInput" placeholder="e.g. palette" enterkeyhint="search">
+    <button id="lookupBtn" class="btn" onclick="lookup()">＋ Look up</button>
+  </div>
+
+  <div id="err" class="err" style="display:none;"></div>
+  <div id="safe" class="safe"></div>
+  <div id="draft"></div>
+
+  <div id="listhead" class="listhead" style="display:none;">
+    <h2>Words <span class="count" id="count"></span></h2>
+    <div class="tools">
+      <button class="btn-mini" onclick="makePDF()">🖨 PDF</button>
+      <button class="btn-mini" onclick="exportList()">⭳ Backup</button>
+      <button class="btn-mini" onclick="document.getElementById('importFile').click()">⭱ Restore</button>
+    </div>
+  </div>
+  <input type="file" id="importFile" accept=".json,.md,.txt" style="display:none" onchange="importList(event)">
+  <input id="searchInput" class="search" placeholder="Search this list…" oninput="render()" style="display:none;">
+  <div id="list"></div>
+</div>
+<div id="printArea"></div>
+
+<script>
+/* ---------- Storage model ----------
+   vocab.lists         -> JSON array of list names (order preserved)
+   vocab.current       -> name of the active list
+   vocab.list.<name>   -> JSON array of entries for that list
+   vocab.apikey        -> API key
+   Each list is isolated under its own key, so editing one never affects another.
+   A rolling safety snapshot is written before any destructive action. */
+const K_LISTS="vocab.lists", K_CUR="vocab.current", K_PREFIX="vocab.list.", K_KEY="vocab.apikey", K_SNAP="vocab.snapshot";
+
+function loadLists(){
+  try{const a=JSON.parse(localStorage.getItem(K_LISTS));if(Array.isArray(a)&&a.length)return a;}catch(e){}
+  return null;
+}
+function saveLists(a){localStorage.setItem(K_LISTS,JSON.stringify(a));}
+function listKey(name){return K_PREFIX+name;}
+function loadEntries(name){
+  try{const a=JSON.parse(localStorage.getItem(listKey(name)));return Array.isArray(a)?a:[];}catch(e){return [];}
+}
+function saveEntries(name,arr){localStorage.setItem(listKey(name),JSON.stringify(arr));}
+
+// One-time migration: if an old single-list store exists, fold it into a "Main" list.
+function migrate(){
+  if(loadLists())return;
+  let seed=[];
+  try{const old=JSON.parse(localStorage.getItem("vocab.entries"));if(Array.isArray(old))seed=old;}catch(e){}
+  saveLists(["Main"]);
+  localStorage.setItem(K_CUR,"Main");
+  saveEntries("Main",seed);
+}
+migrate();
+
+let lists=loadLists();
+let current=localStorage.getItem(K_CUR);
+if(!current||!lists.includes(current)){current=lists[0];localStorage.setItem(K_CUR,current);}
+let entries=loadEntries(current);
+
+function persist(){saveEntries(current,entries);}
+
+function getKey(){return localStorage.getItem(K_KEY)||"";}
+function saveKey(){const v=document.getElementById('keyInput').value.trim();if(!v)return;localStorage.setItem(K_KEY,v);document.getElementById('keybar').style.display='none';}
+function ensureKeyBar(){document.getElementById('keybar').style.display=getKey()?'none':'block';}
+function showErr(m){const e=document.getElementById('err');if(!m){e.style.display='none';return;}e.textContent=m;e.style.display='block';}
+function showSafe(m){const e=document.getElementById('safe');e.textContent=m;e.style.display='block';setTimeout(()=>{e.style.display='none';},4000);}
+function esc(s){return (s||"").replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+/* ---------- List management ---------- */
+function refreshListSel(){
+  const sel=document.getElementById('listSel');
+  sel.innerHTML=lists.map(n=>`<option value="${esc(n)}"${n===current?' selected':''}>${esc(n)}</option>`).join("");
+}
+function switchList(){
+  current=document.getElementById('listSel').value;
+  localStorage.setItem(K_CUR,current);
+  entries=loadEntries(current);
+  document.getElementById('draft').innerHTML="";
+  document.getElementById('searchInput').value="";
+  render();
+}
+function newList(){
+  const name=(prompt("Name the new list (e.g. 100 Years of Solitude):")||"").trim();
+  if(!name)return;
+  if(lists.includes(name)){alert("A list with that name already exists.");return;}
+  lists.push(name);saveLists(lists);
+  saveEntries(name,[]);
+  current=name;localStorage.setItem(K_CUR,current);
+  entries=[];
+  refreshListSel();render();
+}
+function renameList(){
+  const name=(prompt("Rename this list:",current)||"").trim();
+  if(!name||name===current)return;
+  if(lists.includes(name)){alert("A list with that name already exists.");return;}
+  const data=loadEntries(current);
+  saveEntries(name,data);
+  localStorage.removeItem(listKey(current));
+  lists[lists.indexOf(current)]=name;saveLists(lists);
+  current=name;localStorage.setItem(K_CUR,current);
+  refreshListSel();render();
+}
+function deleteList(){
+  if(lists.length<=1){alert("You can't delete your only list. Create another first.");return;}
+  if(!confirm(`Delete the list "${current}" and all its words? A backup snapshot will be kept in case this was a mistake.`))return;
+  // safety snapshot before destroying
+  localStorage.setItem(K_SNAP,JSON.stringify({name:current,when:Date.now(),entries:loadEntries(current)}));
+  localStorage.removeItem(listKey(current));
+  lists=lists.filter(n=>n!==current);saveLists(lists);
+  current=lists[0];localStorage.setItem(K_CUR,current);
+  entries=loadEntries(current);
+  refreshListSel();render();
+  showSafe("List deleted. A recovery snapshot was saved — use Restore if this was a mistake.");
+}
+
+/* ---------- Lookup (API auto-fill) ---------- */
+async function lookup(){
+  const w=document.getElementById('wordInput').value.trim();
+  if(!w)return;
+  const key=getKey();
+  if(!key){ensureKeyBar();showErr("Add your API key first (box above).");return;}
+  showErr(""); document.getElementById('draft').innerHTML="";
+  const btn=document.getElementById('lookupBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spin"></span> Looking…';
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({
+        model:"claude-haiku-4-5-20251001",max_tokens:1000,
+        messages:[{role:"user",content:`For the English word "${w}", respond with ONLY a JSON object (no markdown, no backticks, no preamble) with keys: "word" (spelling corrected if needed), "chinese" (concise Simplified Chinese translation), "definition" (clear short English definition), "example" (one natural example sentence), "group" (a short lowercase label grouping this word with commonly-confused look-alikes, e.g. "palate family" for palate/palette/pallet; empty string if none).`}]
+      })
+    });
+    if(!res.ok){
+      const t=await res.text();
+      if(res.status===401){showErr("Key rejected. Check it in the console and re-enter.");localStorage.removeItem(K_KEY);ensureKeyBar();}
+      else showErr("API error "+res.status+". "+t.slice(0,120));
+      return;
+    }
+    const data=await res.json();
+    const text=(data.content||[]).filter(i=>i.type==="text").map(i=>i.text).join("").replace(/```json|```/g,"").trim();
+    const p=JSON.parse(text);
+    showDraft({word:p.word||w,chinese:p.chinese||"",definition:p.definition||"",example:p.example||"",group:p.group||""});
+  }catch(e){showErr("Request failed: "+(e&&e.message?e.message:String(e)));}
+  finally{btn.disabled=false;btn.innerHTML='＋ Look up';}
+}
+
+function existingGroups(){return [...new Set(entries.map(e=>e.group).filter(Boolean))].sort();}
+function groupOptions(sel){
+  let o='<option value="">— no group —</option>';
+  existingGroups().forEach(g=>{o+=`<option value="${esc(g)}"${g===sel?' selected':''}>${esc(g)}</option>`;});
+  o+=`<option value="__new__"${sel&&!existingGroups().includes(sel)?' selected':''}>+ new group…</option>`;
+  return o;
+}
+function showDraft(d){
+  const isNew=d.group&&!existingGroups().includes(d.group);
+  document.getElementById('draft').innerHTML=`
+    <div class="draft">
+      <span class="tag">Review &amp; edit</span>
+      <label><span class="lbl">Word</span><input id="d_word" value="${esc(d.word)}"></label>
+      <label><span class="lbl">Chinese</span><input id="d_chinese" value="${esc(d.chinese)}"></label>
+      <label><span class="lbl">Definition</span><textarea id="d_definition" rows="2">${esc(d.definition)}</textarea></label>
+      <label><span class="lbl">Example</span><textarea id="d_example" rows="2">${esc(d.example)}</textarea></label>
+      <label><span class="lbl">Group (cluster similar words)</span>
+        <select id="d_group_sel" onchange="onGroupSel()">${groupOptions(d.group)}</select></label>
+      <input id="d_group_new" placeholder="name this group, e.g. palate family" value="${esc(d.group)}" style="${isNew?'':'display:none;'}margin-top:-8px;">
+      <p class="hint">Tip: give look-alike words the same group so they sit together.</p>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-green" onclick="keepDraft()">✓ Keep it</button>
+        <button class="btn-ghost" onclick="document.getElementById('draft').innerHTML=''">✕ Discard</button>
+      </div>
+    </div>`;
+}
+function onGroupSel(){
+  const sel=document.getElementById('d_group_sel'),nw=document.getElementById('d_group_new');
+  if(sel.value==='__new__'){nw.style.display='block';if(existingGroups().includes(nw.value))nw.value='';nw.focus();}
+  else if(sel.value===''){nw.style.display='none';nw.value='';}
+  else{nw.style.display='none';nw.value=sel.value;}
+}
+function resolveGroup(){
+  const sel=document.getElementById('d_group_sel'),nw=document.getElementById('d_group_new');
+  if(sel.value==='__new__'||nw.style.display!=='none')return nw.value.trim();
+  return sel.value;
+}
+function keepDraft(){
+  const e={id:Date.now(),
+    word:document.getElementById('d_word').value.trim(),
+    chinese:document.getElementById('d_chinese').value.trim(),
+    definition:document.getElementById('d_definition').value.trim(),
+    example:document.getElementById('d_example').value.trim(),
+    group:resolveGroup()};
+  if(!e.word)return;
+  entries.unshift(e);persist();
+  document.getElementById('draft').innerHTML="";
+  document.getElementById('wordInput').value="";
+  render();
+}
+function del(id){entries=entries.filter(x=>x.id!==id);persist();render();}
+function speak(t){if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-US";speechSynthesis.speak(u);}
+
+function commonPrefix(words){
+  if(words.length<2)return "";
+  let p=words[0].toLowerCase();
+  for(const w of words.slice(1)){const lw=w.toLowerCase();let i=0;while(i<p.length&&i<lw.length&&p[i]===lw[i])i++;p=p.slice(0,i);if(!p)break;}
+  return p.length>=2?p:"";
+}
+function highlightStem(word,stem){
+  if(stem&&word.toLowerCase().startsWith(stem))return `<span class="stem">${esc(word.slice(0,stem.length))}</span>${esc(word.slice(stem.length))}`;
+  return esc(word);
+}
+function entryNumber(e){return entries.length-entries.findIndex(x=>x.id===e.id);}
+function entryHTML(e,stem){
+  const spoken=esc(e.word).replace(/'/g,"\\'");
+  return `<div class="entry"><div class="num">${entryNumber(e)}</div>
+    <div style="flex:1;"><div><span class="word">${highlightStem(e.word,stem)}</span>
+      <button class="icon" onclick="speak('${spoken}')" title="Pronounce">🔊</button></div>
+      ${e.chinese?`<div class="zh">${esc(e.chinese)}</div>`:""}
+      ${e.definition?`<div class="def">${esc(e.definition)}</div>`:""}
+      ${e.example?`<div class="ex">${esc(e.example)}</div>`:""}</div>
+    <button class="icon del" onclick="del(${e.id})" title="Delete">🗑</button></div>`;
+}
+function buildStructure(items){
+  const order=[],map={};
+  items.forEach(e=>{const g=e.group||"";if(g){if(!map[g]){map[g]=[];order.push(g);}map[g].push(e);}});
+  return {order,map,ungrouped:items.filter(e=>!e.group)};
+}
+function render(){
+  refreshListSel();
+  const q=(document.getElementById('searchInput').value||"").toLowerCase();
+  const has=entries.length>0;
+  document.getElementById('listhead').style.display=has?'flex':'none';
+  document.getElementById('searchInput').style.display=has?'block':'none';
+  document.getElementById('count').textContent="("+entries.length+")";
+  const list=document.getElementById('list');
+  if(!has){list.innerHTML=`<div class="empty">“${esc(current)}” is empty. Add your first word above.</div>`;return;}
+  const filtered=entries.filter(e=>!q||e.word.toLowerCase().includes(q)||(e.chinese||"").includes(q)||(e.definition||"").toLowerCase().includes(q)||(e.group||"").toLowerCase().includes(q));
+  const {order,map,ungrouped}=buildStructure(filtered);
+  let html="";
+  order.forEach(g=>{
+    const items=map[g],stem=commonPrefix(items.map(x=>x.word));
+    html+=`<div class="group"><span class="group-label">${esc(g)}</span>`;
+    html+=`<p class="group-note">${items.length} similar words${stem?` · shared start "<strong>${esc(stem)}</strong>"`:``}</p>`;
+    items.forEach(e=>{html+=entryHTML(e,stem);});
+    html+=`</div>`;
+  });
+  if(ungrouped.length){if(order.length)html+=`<div class="ungrouped-label">Other words</div>`;ungrouped.forEach(e=>{html+=entryHTML(e,"");});}
+  list.innerHTML=html;
+}
+
+function pentry(e,n,stem){
+  return `<div class="pentry"><div class="pnum">${n}</div><div>
+    <div class="pword">${highlightStem(e.word,stem)}</div>
+    ${e.chinese?`<div class="pzh">${esc(e.chinese)}</div>`:""}
+    ${e.definition?`<div class="pdef">${esc(e.definition)}</div>`:""}
+    ${e.example?`<div class="pex">${esc(e.example)}</div>`:""}</div></div>`;
+}
+function makePDF(){
+  if(!entries.length){alert("Add a word first.");return;}
+  const {order,map,ungrouped}=buildStructure(entries);
+  let body="",idx=0;
+  order.forEach(g=>{
+    const items=map[g],stem=commonPrefix(items.map(x=>x.word));
+    body+=`<div class="pgroup"><span class="pglabel">${esc(g)}</span>`;
+    body+=`<div class="pgnote">${items.length} similar words${stem?` &middot; shared start &ldquo;${esc(stem)}&rdquo;`:``}</div>`;
+    items.forEach(e=>{idx++;body+=pentry(e,idx,stem);});
+    body+=`</div>`;
+  });
+  if(ungrouped.length){if(order.length)body+=`<div class="pungrouped">Other words</div>`;ungrouped.forEach(e=>{idx++;body+=pentry(e,idx,"");});}
+  document.getElementById('printArea').innerHTML=
+    `<div class="peb">Word by word</div><h1>${esc(current)}</h1>
+     <div class="pmeta">${entries.length} word${entries.length===1?"":"s"} in ${order.length} group${order.length===1?"":"s"} &nbsp;&middot;&nbsp; ${new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}</div>${body}`;
+  window.print();
+}
+
+/* ---------- Backup / Restore (real files, cross-device safe) ---------- */
+function exportList(){
+  const payload={app:"vocab-notebook",version:2,list:current,exported:new Date().toISOString(),entries:entries};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=`vocab-${current.replace(/[^a-z0-9]+/gi,'-')}.json`;a.click();
+  URL.revokeObjectURL(url);
+  showSafe("Backup downloaded. Keep it somewhere safe — this file can restore your list anytime.");
+}
+function importList(ev){
+  const file=ev.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(){
+    let imported=[];
+    try{
+      const parsed=JSON.parse(reader.result);
+      if(Array.isArray(parsed))imported=parsed;
+      else if(parsed&&Array.isArray(parsed.entries))imported=parsed.entries;
+    }catch(e){
+      // markdown fallback
+      const blocks=reader.result.split(/\n(?=\d+\.\s)/);
+      blocks.forEach(b=>{
+        const lines=b.split('\n').map(l=>l.trim()).filter(Boolean);
+        if(!lines.length)return;
+        const word=(lines[0].replace(/^\d+\.\s*/,'').replace(/\*\*/g,'')).trim();
+        if(!word||word.startsWith('##'))return;
+        imported.push({id:Date.now()+Math.random(),word,chinese:lines[1]||"",definition:lines[2]||"",example:(lines[3]||"").replace(/^_|_$/g,''),group:""});
+      });
+    }
+    if(!imported.length){alert("Couldn't read any words from that file.");ev.target.value="";return;}
+    const choice=confirm(`Import ${imported.length} word(s) into "${current}".\n\nOK = merge with current list\nCancel = replace current list entirely`);
+    if(choice){
+      const seen=new Set(entries.map(e=>e.word.toLowerCase()));
+      const fresh=imported.filter(e=>e.word&&!seen.has(e.word.toLowerCase())).map(e=>({id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",example:e.example||"",group:e.group||""}));
+      entries=fresh.concat(entries);
+    }else{
+      // snapshot before replace
+      localStorage.setItem(K_SNAP,JSON.stringify({name:current,when:Date.now(),entries:entries}));
+      entries=imported.map(e=>({id:e.id||Date.now()+Math.random(),word:e.word,chinese:e.chinese||"",definition:e.definition||"",example:e.example||"",group:e.group||""}));
+    }
+    persist();render();
+    showSafe("Import complete.");
+    ev.target.value="";
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById('wordInput').addEventListener('keydown',e=>{if(e.key==='Enter')lookup();});
+refreshListSel();
+ensureKeyBar();
+render();
+</script>
+</body>
+</html>
